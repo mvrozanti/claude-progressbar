@@ -65,8 +65,12 @@ def extract_command(argv):
         tokens = shlex.split(script)
     except ValueError:
         tokens = []
-    if "eval" in tokens:
-        i = tokens.index("eval")
+    # Claude Code's launcher prefixes the real command with its LD_LIBRARY_PATH
+    # sanitizer — { 'eval' 'case ":${LD_LIBRARY_PATH:-/}:" …' } && eval <cmd> —
+    # so the real command follows the *last* eval, not the first.
+    evals = [i for i, token in enumerate(tokens) if token == "eval"]
+    if evals:
+        i = evals[-1]
         if i + 1 < len(tokens):
             return tokens[i + 1]
     return script

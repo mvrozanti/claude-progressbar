@@ -22,6 +22,11 @@ def rise_order(c, r):
     return c * 4 + (3 - r)
 
 
+def over_share(t):
+    ratio = t["elapsed"] / t["est"] if t.get("est") else 1.0
+    return f"+{jround((ratio - 1) * 100)}%" if ratio < 10 else f"×{jround(ratio)}"
+
+
 def dot_number(t):
     if t["mode"] == "parsed":
         src = t.get("src") or ""
@@ -29,7 +34,7 @@ def dot_number(t):
     if t["mode"] == "estimate":
         return ("?", "dim") if t.get("stale") else (f"~{jround(t['fraction'] * 100)}%", "")
     if t["mode"] == "over":
-        return f"+{jround((t['elapsed'] / t['est'] - 1) * 100)}%", "b c11"
+        return over_share(t), "b c11"
     return "—", "dim"
 
 
@@ -37,7 +42,7 @@ def dot_row(t, now, cols, style, gauge):
     lw = style.label(cols)
     num, style = dot_number(t)
     timing = clock(t["elapsed"])
-    if t["mode"] in ("estimate", "over"):
+    if t["mode"] == "estimate":
         timing += "/~" + clock(t["est"])
     if t["mode"] == "parsed" and t.get("ratio"):
         timing = f"{t['ratio'][0]}/{t['ratio'][1]} · " + timing

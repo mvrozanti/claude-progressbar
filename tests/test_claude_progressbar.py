@@ -41,6 +41,16 @@ BASH_TOOL_WRAPPER = [
     " && eval 'cd /tmp && rtk nix build .#x 2>&1 | tail -3' && pwd -P >| /tmp/claude-f0ec-cwd",
 ]
 
+# Newer launcher wraps the command in an LD_LIBRARY_PATH sanitizer whose own
+# 'eval' precedes the real one: { 'eval' 'case ":${LD_LIBRARY_PATH…' } && eval <cmd>.
+SANITIZER_WRAPPER = [
+    "/run/current-system/sw/bin/zsh",
+    "-c",
+    "source /home/user/.claude/shell-snapshots/snapshot-zsh-0-x.sh 2>/dev/null || true"
+    " && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\";; esac' 2>/dev/null || :; }"
+    " && eval /home/m/Projects/kiosk/gen < /dev/null && pwd -P >| /tmp/claude-f0ec-cwd",
+]
+
 NOW = 1045.0
 TASKS = [
     {"key": "nix build .#x", "start": 1000.0, "mtime": 1040.0, "last": "building derivation 3", "progress": None, "estimate": None},
@@ -73,6 +83,9 @@ class CommandKeys(unittest.TestCase):
     def test_bash_tool_wrapper_yields_the_users_command(self):
         self.assertEqual(sl.extract_command(BASH_TOOL_WRAPPER), "cd /tmp && rtk nix build .#x 2>&1 | tail -3")
         self.assertEqual(sl.normalize(sl.extract_command(BASH_TOOL_WRAPPER)), "nix build .#x 2>&1 | tail -3")
+
+    def test_sanitizer_wrapper_yields_the_command_after_the_last_eval(self):
+        self.assertEqual(sl.extract_command(SANITIZER_WRAPPER), "/home/m/Projects/kiosk/gen")
 
     def test_plain_argv_is_joined(self):
         self.assertEqual(sl.extract_command(["sleep", "5"]), "sleep 5")
