@@ -155,10 +155,17 @@ class Backend(unittest.TestCase):
                 deadline = time.time() + 10
                 while child.pid not in backend.children(os.getpid()) and time.time() < deadline:
                     time.sleep(0.1)
-                # Popen can return while the kernel is still mid-execve, so
+                # Popen can return while the kernel is still mid-execve: Linux's
                 # /proc/<pid>/cmdline briefly shows the parent's argv (CI saw
-                # "-m unittest discover ..."): wait for the exec to land.
-                while backend.argv(child.pid)[1:] != want and time.time() < deadline:
+                # "-m unittest discover ..."), macOS's KERN_PROCARGS2 fails with
+                # EIO. Wait for the exec to land before asserting.
+                def exec_landed():
+                    try:
+                        return backend.argv(child.pid)[1:] == want
+                    except OSError:
+                        return False
+
+                while not exec_landed() and time.time() < deadline:
                     time.sleep(0.05)
                 self.assertIn(child.pid, backend.children(os.getpid()))
                 self.assertIn(child.pid, backend.everyone())
