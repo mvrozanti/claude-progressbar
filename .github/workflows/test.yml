@@ -15,12 +15,19 @@ concurrency:
 
 jobs:
   unittest:
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        # ubuntu-latest became 26.04, which setup-python has no 3.9 build for;
+        # the README still promises 3.9, so test it on the newest image that has it.
+        # The badge keeps grouping it under ubuntu-latest via matrix.os.
+        include:
+          - os: ubuntu-latest
+            python: "3.9"
+            runner: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

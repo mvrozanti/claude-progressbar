@@ -151,9 +151,15 @@ class Backend(unittest.TestCase):
             with open(target, "w") as out:
                 child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], stdout=out)
             try:
+                want = ["-c", "import time; time.sleep(30)"]
                 deadline = time.time() + 10
                 while child.pid not in backend.children(os.getpid()) and time.time() < deadline:
                     time.sleep(0.1)
+                # Popen can return while the kernel is still mid-execve, so
+                # /proc/<pid>/cmdline briefly shows the parent's argv (CI saw
+                # "-m unittest discover ..."): wait for the exec to land.
+                while backend.argv(child.pid)[1:] != want and time.time() < deadline:
+                    time.sleep(0.05)
                 self.assertIn(child.pid, backend.children(os.getpid()))
                 self.assertIn(child.pid, backend.everyone())
                 name, ppid, start = backend.info(child.pid)
@@ -161,7 +167,7 @@ class Backend(unittest.TestCase):
                 self.assertLess(abs(start - time.time()), 60)
                 self.assertIn("python", procs.program(name))
                 argv = backend.argv(child.pid)
-                self.assertEqual(argv[1:], ["-c", "import time; time.sleep(30)"])
+                self.assertEqual(argv[1:], want)
                 self.assertEqual(os.path.normcase(os.path.realpath(backend.stdout(child.pid))), os.path.normcase(os.path.realpath(target)))
                 self.assertTrue(procs.TASK_OUTPUT.search(backend.stdout(child.pid)))
             finally:
